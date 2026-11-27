@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { env } from "./lib/env";
 import { pingSupabase } from "./lib/supabase";
-import { getHealth, type HealthResponse } from "./lib/api";
 
 type Probe = { state: "idle" | "loading" | "ok" | "bad"; detail: string };
 
@@ -19,29 +18,16 @@ function Badge({ probe }: { probe: Probe }) {
 }
 
 /**
- * Deployment plumbing status page.
- * Confirms the three pipes are wired: Vercel (this app runs), Render (backend
- * /health), and Supabase (read-only reference table). This is scaffolding, not
- * a marinEar feature — replace with the real app shell (src/features/*).
+ * Deployment plumbing status page (Vercel + Supabase, no backend server).
+ * Confirms the two pipes are wired: Vercel (this PWA runs over HTTPS) and
+ * Supabase (read-only reference table via the Publishable key + RLS).
+ * This is scaffolding, not a marinEar feature — the real app shell and the
+ * in-browser analysis engine replace it (src/features/*, src/engine/*).
  */
 export function App() {
-  const [api, setApi] = useState<Probe>({ state: "idle", detail: "" });
   const [db, setDb] = useState<Probe>({ state: "idle", detail: "" });
-  const [health, setHealth] = useState<HealthResponse | null>(null);
 
   useEffect(() => {
-    if (!env.hasApi) {
-      setApi({ state: "idle", detail: "VITE_API_BASE_URL 미설정" });
-    } else {
-      setApi({ state: "loading", detail: env.apiBaseUrl });
-      getHealth()
-        .then((h) => {
-          setHealth(h);
-          setApi({ state: "ok", detail: `${env.apiBaseUrl} · ${h.service}` });
-        })
-        .catch((e: Error) => setApi({ state: "bad", detail: e.message }));
-    }
-
     if (!env.hasSupabase) {
       setDb({ state: "idle", detail: "VITE_SUPABASE_URL / ANON_KEY 미설정" });
     } else {
@@ -55,7 +41,7 @@ export function App() {
   return (
     <div className="wrap">
       <h1>marinEar · 배포 상태</h1>
-      <p className="sub">Vercel · Render · Supabase 배관 점검 (스캐폴드)</p>
+      <p className="sub">Vercel · Supabase 배관 점검 (서버리스 · 스캐폴드)</p>
 
       <div className="card">
         <div className="row">
@@ -69,30 +55,21 @@ export function App() {
 
       <div className="card">
         <div className="row">
-          <div className="name">Render 백엔드 /health</div>
-          <Badge probe={api} />
-        </div>
-        <div className="detail">{api.detail || "—"}</div>
-        {health && (
-          <div className="detail">
-            supabase: {health.supabase ? "연결" : "미연결"} · data.go.kr:{" "}
-            {health.dataGoKr ? "키 설정됨" : "키 없음"}
-          </div>
-        )}
-      </div>
-
-      <div className="card">
-        <div className="row">
           <div className="name">Supabase (catalog_manifests)</div>
           <Badge probe={db} />
         </div>
         <div className="detail">{db.detail || "—"}</div>
+        <div className="detail">
+          브라우저가 Publishable 키로 Supabase에 직접 연결(RLS 보호). 별도 서버 없음.
+        </div>
       </div>
 
       <p className="note">
         이 페이지는 <strong>배포 배관 확인용</strong>입니다. 실제 marinEar 화면
-        (교신·재확인·작업 일지·오늘 작업·설정)과 브라우저 분석 엔진은
-        <code> src/features/*</code>, <code>src/engine/*</code>에 구현합니다.
+        (교신·재확인·작업 일지·오늘 작업·설정)과 브라우저 분석 엔진·모델 다운로드/
+        오프라인 캐시는 <code>src/features/*</code>, <code>src/engine/*</code>에
+        구현합니다. 모델은 Supabase Storage 또는 Hugging Face Hub에서 받아 Cache
+        Storage에 캐시합니다.
       </p>
     </div>
   );

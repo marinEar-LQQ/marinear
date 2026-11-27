@@ -1,110 +1,84 @@
-# marinEar — 배포 배관 가이드 (Vercel · Render · Supabase)
+# marinEar — 배포 배관 가이드 (Vercel + Supabase, 서버리스)
 
-이 저장소는 **배포 배관(plumbing) 스캐폴드**입니다. 세 서비스가 서로 연결되는지
-확인하는 최소 골격이며, 실제 marinEar 기능(교신·재확인·작업 일지·오늘 작업·설정)과
-브라우저 분석 엔진은 아직 들어 있지 않습니다.
+이 저장소는 **배포 배관(plumbing) 스캐폴드**입니다. 상시 백엔드 서버 없이
+**Vercel(PWA) + Supabase(DB·Storage)** 로만 동작하도록 배선되어 있습니다. 실제
+marinEar 기능과 브라우저 분석 엔진은 별도 개발 코드로 `frontend/src/*` 를 교체하면 됩니다.
 
 ```
 INNOHACK2026/
 ├─ frontend/        React + Vite PWA  → Vercel
-├─ backend/         FastAPI (보조)     → Render
-├─ supabase/        schema.sql / seed.sql → Supabase
-├─ render.yaml      Render Blueprint (repo 루트)
+├─ supabase/        schema.sql / seed.sql → Supabase (SQL Editor)
+├─ scripts/         data.go.kr → Supabase 1회성 적재 (로컬 실행, 배포 안 함)
 └─ *.pdf            기술설명서 v1.0
 ```
 
-## 역할 분담 (설명서 기반)
+## 왜 서버가 없나 (설명서 기반)
 
-| 서비스 | 담는 것 | 안 담는 것 |
-|---|---|---|
-| **Vercel** | PWA 정적 호스팅 + HTTPS(getUserMedia/PWA 필수) | — |
-| **Render** | data.go.kr **프록시**(API키 서버보관), 카탈로그/모델 매니페스트, 개발검증 `/v1` | 핵심 추론(브라우저가 담당) |
-| **Supabase** | 장소 카탈로그·선박제원·매니페스트(**공유 참조데이터**) | 원음·작업일지(로컬 IndexedDB 유지) |
+marinEar는 **오프라인 우선 PWA**입니다. 잡음완화·ASR·비교·번역 등 핵심 추론은
+브라우저 Web Worker 엔진이 직접 실행합니다. 따라서:
 
-> 핵심 분석(잡음완화·ASR·비교·번역)은 브라우저 Web Worker에서 실행됩니다. Render
-> 백엔드와 Supabase는 **보조**이며, 이 둘이 없어도 오프라인 핵심 경로는 동작하도록
-> 개발하는 것이 설명서의 목표입니다.
+| 필요 | 서버 없이 처리 |
+|---|---|
+| 분석/추론 | 브라우저 엔진(ONNX Runtime Web / Transformers.js) |
+| 모델 파일 | **Supabase Storage** 또는 **Hugging Face Hub** 에서 받아 Cache Storage에 캐시 |
+| 장소 카탈로그·선박제원 | 브라우저가 **Supabase에 직접 쿼리**(Publishable 키 + RLS) |
+| data.go.kr 공공데이터 | **미리 Supabase에 적재**(`scripts/`) → 브라우저는 Supabase만 읽음 |
+
+> data.go.kr 키는 브라우저에 넣지 않습니다. `scripts/`로 로컬에서 1회 적재할 때만 씁니다.
 
 ---
 
 ## 0. 로컬에서 먼저 확인 (선택)
 
 ```powershell
-# 프론트
 cd frontend
 npm install
-Copy-Item .env.example .env.local
-npm run dev        # http://localhost:5173
+Copy-Item .env.example .env.local   # Supabase URL/Publishable 키 입력
+npm run dev                         # http://localhost:5173
 ```
 
-```powershell
-# 백엔드 (다른 터미널)
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-uvicorn app.main:app --reload --port 8000   # http://localhost:8000/health
-```
-
-프론트 상태 페이지에서 Vercel=실행중, Render/Supabase 배지 상태를 확인하세요.
+상태 페이지에서 Vercel=실행중, Supabase 배지를 확인하세요.
 
 ---
 
-## 1. GitHub에 올리기 (Vercel·Render가 여기서 배포)
+## 1. GitHub
 
-이 폴더는 아직 git 저장소가 아닙니다. 초기화 후 **새 GitHub 레포**에 푸시하세요:
-
-```powershell
-git init
-git add .
-git commit -m "chore: deployment plumbing (vercel/render/supabase)"
-# 새 레포를 GitHub에서 만든 뒤:
-git branch -M main
-git remote add origin https://github.com/<org>/<repo>.git
-git push -u origin main
-```
-
-> 조직명 후보(핸드오프 §7): `marivox`, `seavox-ai`, `clearvhf` 등.
+이미 `marinEar-LQQ/marinear` (main)에 올라가 있습니다. 변경 후에는 커밋/푸시만 하면
+Vercel이 자동 재배포합니다.
 
 ---
 
 ## 2. Supabase
 
-`supabase/README.md` 참고. 요약:
-1. New project (Region: Seoul)
-2. **SQL Editor** 에서 `supabase/schema.sql` → `supabase/seed.sql` 실행
-3. **Settings → API** 에서 Project URL / anon key / service_role key 복사
+`supabase/README.md` 참고.
+1. 프로젝트 생성 (Region: Seoul) — ✅ 완료 (`INNOHACK-Marinear`)
+2. **Settings → API** 에서 값 확인:
+   - **Project URL** → `VITE_SUPABASE_URL`
+   - **Publishable key** → `VITE_SUPABASE_ANON_KEY` (공개 OK, RLS 보호)
+   - **Secret key** → 적재 스크립트용(`SUPABASE_SECRET_KEY`), **비밀**
+3. (선택) 공공데이터를 적재하려면 **SQL Editor** 에서 `supabase/schema.sql` 실행 →
+   `scripts/` 로 data.go.kr 적재 (아래 4번)
+4. (선택) **Storage** 에서 모델용 공개 버킷(예: `models`) 생성 → 브라우저가 다운로드·캐시
 
 ---
 
-## 3. Render (백엔드)
+## 3. Vercel (프론트)
 
-1. https://render.com → **New → Blueprint** → 이 GitHub 레포 선택
-   (`render.yaml` 을 자동 인식, `rootDir: backend`)
-2. 생성되는 `marinear-backend` 서비스의 **Environment** 탭에서 환경변수 입력:
-   - `ALLOWED_ORIGINS` = `https://<your-vercel-app>.vercel.app,http://localhost:5173`
-   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
-   - `DATA_GO_KR_SERVICE_KEY` (Decoding 키), `DATA_GO_KR_VESSEL_BASE` (활용신청한 API URL)
-3. 배포 후 `https://marinear-backend.onrender.com/health` 가 `{"status":"ok", ...}` 반환하는지 확인
-   - 무료 플랜은 유휴 시 **콜드스타트**(첫 요청 지연)가 있습니다.
-
-> data.go.kr 응답은 API마다 파라미터명(serviceKey/ServiceKey, numOfRows 등)과
-> JSON/XML 여부가 다릅니다. `backend/app/routers/public_data.py` 의 `params`를
-> 활용신청한 실제 API 문서에 맞춰 조정하세요.
-
----
-
-## 4. Vercel (프론트)
-
-1. https://vercel.com → **Add New → Project** → 이 GitHub 레포 import
+1. https://vercel.com → **Add New → Project** → `marinEar-LQQ/marinear` import
+   - private 레포라 GitHub 조직 접근 승인이 한 번 필요할 수 있습니다.
 2. **Root Directory = `frontend`** 로 지정 (중요! 모노레포)
    - Framework: Vite 자동 인식, Build: `npm run build`, Output: `dist`
 3. **Settings → Environment Variables**:
-   - `VITE_API_BASE_URL` = `https://marinear-backend.onrender.com`
-   - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-4. Deploy 후 접속 → 상태 페이지에서 세 배지가 모두 **OK**면 배관 완료
-5. Vercel 배포 URL을 Render의 `ALLOWED_ORIGINS` 에 반영(없으면 CORS 차단)
+   - `VITE_SUPABASE_URL` = `https://isxfyywxoxzqskpicpyr.supabase.co`
+   - `VITE_SUPABASE_ANON_KEY` = Supabase **Publishable** 키
+4. Deploy 후 접속 → 상태 페이지에서 Vercel·Supabase 배지가 **OK**면 배관 완료
+
+---
+
+## 4. (선택) 공공데이터 미리 적재 — `scripts/`
+
+서버 없이 브라우저가 선박제원을 읽게 하려면 미리 Supabase에 넣어둡니다.
+`scripts/README.md` 참고. 로컬에서만 실행하며 배포되지 않습니다.
 
 ---
 
@@ -112,13 +86,11 @@ git push -u origin main
 
 | 변수 | 위치 | 공개 여부 |
 |---|---|---|
-| `VITE_API_BASE_URL` | Vercel / frontend | 공개(클라이언트) |
 | `VITE_SUPABASE_URL` | Vercel / frontend | 공개 |
-| `VITE_SUPABASE_ANON_KEY` | Vercel / frontend | 공개(RLS로 보호) |
-| `ALLOWED_ORIGINS` | Render / backend | — |
-| `SUPABASE_URL` | Render / backend | — |
-| `SUPABASE_SERVICE_ROLE_KEY` | Render / backend | **비밀** |
-| `DATA_GO_KR_SERVICE_KEY` | Render / backend | **비밀** |
-| `DATA_GO_KR_VESSEL_BASE` | Render / backend | — |
+| `VITE_SUPABASE_ANON_KEY` (Publishable) | Vercel / frontend | 공개(RLS로 보호) |
+| `SUPABASE_SECRET_KEY` | 로컬 `scripts/.env` | **비밀** |
+| `DATA_GO_KR_SERVICE_KEY` | 로컬 `scripts/.env` | **비밀** |
+| `DATA_GO_KR_VESSEL_BASE` | 로컬 `scripts/.env` | — |
 
-> `.env`는 절대 커밋하지 마세요(`.gitignore`로 차단됨). 실제 키는 각 대시보드에만 입력합니다.
+> `.env`는 절대 커밋하지 마세요(`.gitignore`로 차단됨). 공개 키는 Vercel 대시보드에만,
+> 비밀 키는 로컬 `scripts/.env`에만 둡니다.
