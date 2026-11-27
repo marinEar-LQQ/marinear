@@ -6,74 +6,70 @@ type Probe = { state: "idle" | "loading" | "ok" | "bad"; detail: string };
 function Badge({ probe }: { probe: Probe }) {
   const cls = probe.state === "ok" ? "ok" : probe.state === "bad" ? "bad" : "warn";
   const label =
-    probe.state === "ok"
-      ? "OK"
-      : probe.state === "bad"
-        ? "실패"
-        : probe.state === "loading"
-          ? "확인중"
-          : "미설정";
+    probe.state === "ok" ? "OK" : probe.state === "bad" ? "실패" : probe.state === "loading" ? "확인중" : "미설정";
   return <span className={`badge ${cls}`}>{label}</span>;
 }
 
+function Card({ name, probe, note }: { name: string; probe: Probe; note: string }) {
+  return (
+    <div className="card">
+      <div className="row">
+        <div className="name">{name}</div>
+        <Badge probe={probe} />
+      </div>
+      <div className="detail">{probe.detail || "—"}</div>
+      <div className="detail">{note}</div>
+    </div>
+  );
+}
+
 /**
- * Deployment plumbing status page — DB-less (Vercel only).
- * Confirms the PWA runs over HTTPS and can load bundled static reference data
- * (which the service worker caches for offline use). No backend, no DB.
- * Scaffolding only — the real app shell + in-browser engine replace this
- * (src/features/*, src/engine/*).
+ * Deployment plumbing status page — Vercel + Render + Supabase.
+ * Only checks that each pipe is wired. The team's real app replaces this.
  */
 export function App() {
-  const [data, setData] = useState<Probe>({ state: "loading", detail: "" });
+  const [server, setServer] = useState<Probe>({ state: "idle", detail: "VITE_API_BASE_URL 미설정" });
+  const [db, setDb] = useState<Probe>({ state: "idle", detail: "VITE_SUPABASE_URL / ANON_KEY 미설정" });
 
   useEffect(() => {
-    fetch(env.dataManifest)
+    if (!env.hasApi) return;
+    setServer({ state: "loading", detail: `${env.apiBaseUrl} (Render free 플랜은 깨어나는 데 최대 1분)` });
+    fetch(`${env.apiBaseUrl}/health`)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
+        return r.json() as Promise<{ supabase: boolean; dataGoKrKey: boolean }>;
       })
-      .then((j: { terminals?: unknown[]; catalogVersion?: string }) => {
-        const n = Array.isArray(j.terminals) ? j.terminals.length : 0;
-        setData({
+      .then((h) =>
+        setServer({
           state: "ok",
-          detail: `${j.catalogVersion ?? "catalog"} · 터미널 ${n}개 로드`,
-        });
-      })
-      .catch((e: Error) => setData({ state: "bad", detail: e.message }));
+          detail: `${env.apiBaseUrl} · 서버→Supabase ${h.supabase ? "연결" : "안 됨"} · data.go.kr 키 ${h.dataGoKrKey ? "있음" : "없음"}`,
+        }),
+      )
+      .catch((e: Error) => setServer({ state: "bad", detail: `${env.apiBaseUrl} · ${e.message}` }));
+  }, []);
+
+  useEffect(() => {
+    if (!env.hasSupabase) return;
+    setDb({ state: "loading", detail: env.supabaseUrl });
+    fetch(`${env.supabaseUrl}/auth/v1/health`, { headers: { apikey: env.supabaseAnonKey } })
+      .then((r) => setDb({ state: r.ok ? "ok" : "bad", detail: `${env.supabaseUrl} · HTTP ${r.status}` }))
+      .catch((e: Error) => setDb({ state: "bad", detail: e.message }));
   }, []);
 
   return (
     <div className="wrap">
       <h1>marinEar · 배포 상태</h1>
-      <p className="sub">Vercel 단독 · 서버/DB 없음 · 오프라인 우선 (스캐폴드)</p>
+      <p className="sub">Vercel · Render · Supabase 연결 점검</p>
 
-      <div className="card">
-        <div className="row">
-          <div className="name">Vercel (이 PWA)</div>
-          <span className="badge ok">실행중</span>
-        </div>
-        <div className="detail">
-          이 화면이 보이면 프론트엔드 빌드·배포·HTTPS가 정상입니다.
-        </div>
-      </div>
+      <Card
+        name="Vercel (이 화면)"
+        probe={{ state: "ok", detail: "빌드·배포·HTTPS 정상" }}
+        note="이 페이지가 열리면 프론트 배포가 된 것입니다."
+      />
+      <Card name="Render 서버 (/health)" probe={server} note="브라우저 → Render 호출 + CORS 확인" />
+      <Card name="Supabase" probe={db} note="브라우저 → Supabase (Publishable 키) 연결 확인" />
 
-      <div className="card">
-        <div className="row">
-          <div className="name">정적 참조데이터 로드</div>
-          <Badge probe={data} />
-        </div>
-        <div className="detail">{data.detail || env.dataManifest}</div>
-        <div className="detail">
-          번들된 JSON을 불러옵니다. 서비스워커가 캐시하면 오프라인에서도 열립니다.
-        </div>
-      </div>
-
-      <p className="note">
-        <strong>DB·서버 없음.</strong> 장소 카탈로그·선박제원은 정적 JSON으로 번들,
-        모델은 HF Hub/Storage에서 받아 Cache Storage에 캐시, 작업·원음·일지는
-        IndexedDB(로컬)에 저장합니다. 실제 marinEar 화면과 브라우저 분석 엔진은
-        <code> src/features/*</code>, <code>src/engine/*</code>에 구현합니다.
-      </p>
+      <p className="note">배포 배관 확인용 페이지입니다. 팀 앱으로 교체하세요.</p>
     </div>
   );
 }

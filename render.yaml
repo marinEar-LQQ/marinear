@@ -1,0 +1,28 @@
+# Render Blueprint — marinEar server
+# Dashboard > New > Blueprint > 이 레포 연결. 이 파일을 읽어 서비스를 만듭니다.
+#
+# 지금은 /health 만 있는 빈 서버라 free 플랜으로 충분합니다.
+# 팀 코드에서 큰 음성인식 모델을 서버로 돌리면 메모리가 2GB 이상 필요하니
+# 그때 plan 을 standard/pro 로 올리세요.
+services:
+  - type: web
+    name: marinear-server
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      # 아래는 대시보드에서 입력 (sync:false = git에 안 올라감)
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: DATA_GO_KR_SERVICE_KEY
+        sync: false

@@ -41,7 +41,19 @@ export default defineConfig({
       },
     }),
   ],
+  // COOP/COEP: 팀 엔진의 멀티스레드 WASM(SharedArrayBuffer)에 필요. 없으면 인식이 ~2배 느려짐.
+  // 배포 쪽은 vercel.json 의 headers 에 같은 값이 들어 있습니다.
   server: {
     port: 5173,
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
+    },
+  },
+  preview: {
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
+    },
   },
 });
