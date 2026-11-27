@@ -1,0 +1,34 @@
+# === Node / Vite (frontend) ===
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+*.local
+
+# === Python (backend) ===
+__pycache__/
+*.pyc
+backend/.venv/
+backend/venv/
+.pytest_cache/
+
+# === Env / secrets (NEVER commit) ===
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+*.key
+*.pem
+
+# === OS / editor ===
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# === Logs ===
+*.log
+npm-debug.log*
