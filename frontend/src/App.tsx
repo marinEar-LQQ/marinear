@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { env } from "./lib/env";
-import { pingSupabase } from "./lib/supabase";
 
 type Probe = { state: "idle" | "loading" | "ok" | "bad"; detail: string };
 
@@ -18,30 +17,35 @@ function Badge({ probe }: { probe: Probe }) {
 }
 
 /**
- * Deployment plumbing status page (Vercel + Supabase, no backend server).
- * Confirms the two pipes are wired: Vercel (this PWA runs over HTTPS) and
- * Supabase (read-only reference table via the Publishable key + RLS).
- * This is scaffolding, not a marinEar feature — the real app shell and the
- * in-browser analysis engine replace it (src/features/*, src/engine/*).
+ * Deployment plumbing status page — DB-less (Vercel only).
+ * Confirms the PWA runs over HTTPS and can load bundled static reference data
+ * (which the service worker caches for offline use). No backend, no DB.
+ * Scaffolding only — the real app shell + in-browser engine replace this
+ * (src/features/*, src/engine/*).
  */
 export function App() {
-  const [db, setDb] = useState<Probe>({ state: "idle", detail: "" });
+  const [data, setData] = useState<Probe>({ state: "loading", detail: "" });
 
   useEffect(() => {
-    if (!env.hasSupabase) {
-      setDb({ state: "idle", detail: "VITE_SUPABASE_URL / ANON_KEY 미설정" });
-    } else {
-      setDb({ state: "loading", detail: env.supabaseUrl });
-      pingSupabase().then((r) =>
-        setDb({ state: r.ok ? "ok" : "bad", detail: r.detail })
-      );
-    }
+    fetch(env.dataManifest)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((j: { terminals?: unknown[]; catalogVersion?: string }) => {
+        const n = Array.isArray(j.terminals) ? j.terminals.length : 0;
+        setData({
+          state: "ok",
+          detail: `${j.catalogVersion ?? "catalog"} · 터미널 ${n}개 로드`,
+        });
+      })
+      .catch((e: Error) => setData({ state: "bad", detail: e.message }));
   }, []);
 
   return (
     <div className="wrap">
       <h1>marinEar · 배포 상태</h1>
-      <p className="sub">Vercel · Supabase 배관 점검 (서버리스 · 스캐폴드)</p>
+      <p className="sub">Vercel 단독 · 서버/DB 없음 · 오프라인 우선 (스캐폴드)</p>
 
       <div className="card">
         <div className="row">
@@ -55,21 +59,20 @@ export function App() {
 
       <div className="card">
         <div className="row">
-          <div className="name">Supabase (catalog_manifests)</div>
-          <Badge probe={db} />
+          <div className="name">정적 참조데이터 로드</div>
+          <Badge probe={data} />
         </div>
-        <div className="detail">{db.detail || "—"}</div>
+        <div className="detail">{data.detail || env.dataManifest}</div>
         <div className="detail">
-          브라우저가 Publishable 키로 Supabase에 직접 연결(RLS 보호). 별도 서버 없음.
+          번들된 JSON을 불러옵니다. 서비스워커가 캐시하면 오프라인에서도 열립니다.
         </div>
       </div>
 
       <p className="note">
-        이 페이지는 <strong>배포 배관 확인용</strong>입니다. 실제 marinEar 화면
-        (교신·재확인·작업 일지·오늘 작업·설정)과 브라우저 분석 엔진·모델 다운로드/
-        오프라인 캐시는 <code>src/features/*</code>, <code>src/engine/*</code>에
-        구현합니다. 모델은 Supabase Storage 또는 Hugging Face Hub에서 받아 Cache
-        Storage에 캐시합니다.
+        <strong>DB·서버 없음.</strong> 장소 카탈로그·선박제원은 정적 JSON으로 번들,
+        모델은 HF Hub/Storage에서 받아 Cache Storage에 캐시, 작업·원음·일지는
+        IndexedDB(로컬)에 저장합니다. 실제 marinEar 화면과 브라우저 분석 엔진은
+        <code> src/features/*</code>, <code>src/engine/*</code>에 구현합니다.
       </p>
     </div>
   );

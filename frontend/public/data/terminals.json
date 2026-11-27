@@ -1,0 +1,21 @@
+{
+  "catalogVersion": "demo-catalog-v1",
+  "note": "시연용 데모. 운영 전 실제 부산항 공식 자료로 교체. PNIT/HPNT/T3는 fixture.",
+  "verifiedAt": "2026-11-27",
+  "terminals": [
+    {
+      "terminalId": "PNIT",
+      "officialName": "Pusan Newport International Terminal",
+      "aliases": ["피엔아이티", "부산신항국제터미널"],
+      "port": "부산항 신항",
+      "berths": ["T3"]
+    },
+    {
+      "terminalId": "HPNT",
+      "officialName": "Hanjin Pusan Newport Terminal",
+      "aliases": ["에이치피엔티", "한진부산신항"],
+      "port": "부산항 신항",
+      "berths": ["T3"]
+    }
+  ]
+}

@@ -14,7 +14,7 @@ export default defineConfig({
       // app keeps working offline. This skeleton caches the shell only; model
       // asset caching is added later when real engine assets exist.
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,json}"],
         cleanupOutdatedCaches: true,
       },
       manifest: {
