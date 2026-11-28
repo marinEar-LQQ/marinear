@@ -1,28 +1,32 @@
-# Render Blueprint — marinEar server
-# Dashboard > New > Blueprint > 이 레포 연결. 이 파일을 읽어 서비스를 만듭니다.
+# Render Blueprint — marinEar 중계 서버 (backend/server/index.ts)
+# 이 레포(모노레포)로 Render 를 연결할 때 쓰는 설정. backend/ 폴더만 빌드한다.
 #
-# 지금은 /health 만 있는 빈 서버라 free 플랜으로 충분합니다.
-# 팀 코드에서 큰 음성인식 모델을 서버로 돌리면 메모리가 2GB 이상 필요하니
-# 그때 plan 을 standard/pro 로 올리세요.
+# 중계 서버는 음성을 Gemini·NVIDIA 로 넘기기만 해서 가볍다 → free 플랜으로 충분.
+# 단, free 플랜은 15분 동안 요청이 없으면 잠들고 깨어나는 데 최대 1분 걸린다.
+# 시연 직전에 https://<서비스>.onrender.com/api/health 를 한 번 열어 깨워 둘 것.
 services:
   - type: web
-    name: marinear-server
-    runtime: python
+    name: marinear-relay
+    runtime: node
     plan: free
     region: singapore
-    rootDir: server
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /health
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm run server
+    healthCheckPath: /api/health
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.12.8"
-      # 아래는 대시보드에서 입력 (sync:false = git에 안 올라감)
+      - key: NODE_VERSION
+        value: "24"
+      # 로컬 기본값은 127.0.0.1 (같은 PC 만). 배포 서버는 외부 요청을 받아야 한다.
+      - key: HOST
+        value: 0.0.0.0
+      # 아래는 대시보드에서 직접 입력 (sync:false = git 에 안 올라감)
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY_2
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      # 프론트 배포 주소 (예: https://marinear.vercel.app). 쉼표로 여러 개.
       - key: ALLOWED_ORIGINS
-        sync: false
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false
-      - key: DATA_GO_KR_SERVICE_KEY
         sync: false
