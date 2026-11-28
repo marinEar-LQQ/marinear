@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.log
+.env*
+/models/
+*.onnx
+
+fixtures/audio/*/out/
+.venv/
+__pycache__/
