@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- marinEar 나침반 로고 (design 시안 A). 마스커블 안전 영역(가운데 80%) 안에 들어가도록 배치 -->
+  <rect width="512" height="512" fill="#EEF5F9"/>
+  <g transform="translate(96 96) scale(10.667)" fill="none" stroke="#0B2A42" stroke-width="1.4">
+    <circle cx="15" cy="15" r="11"/>
+    <path d="M15 2v26M2 15h26" stroke-width="1"/>
+    <path d="M15 5l3 10-3 10-3-10z" fill="#0B2A42"/>
+  </g>
+</svg>
